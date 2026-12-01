@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>mebh watch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jacquard+12&display=swap" rel="stylesheet">
+  <link rel="stylesheet" type="text/css" href="style.css">
+</head>
+<body>
+    <div id="diamonds" aria-hidden="true"></div>
+
+    <main class="stage" id="stage">
+      <div id="sky-label">Midnight</div>
+      <div id="clock">00:00:00</div>
+      <img id="cat-photo" src="" alt="Cat activity" />
+      <!-- floating words get injected here -->
+      <p id="activity" class="sr-only">Loading cat schedule...</p>
+      <svg id="ring" aria-hidden="true">
+        <defs><path id="ring-path"></path></defs>
+        <text id="ring-text"><textPath href="#ring-path" id="ring-textpath"></textPath></text>
+      </svg>
+    </main>
+
+    <!-- TEMP: test slider (delete when done) -->
+    <div id="testPanel">
+    <label for="timeSlider">test time: <strong id="timeDisplay">12:00 AM</strong></label>
+    <input type="range" id="timeSlider" min="0" max="1439" step="1" value="0" />
+    <button id="liveBtn" type="button">live</button>
+    </div>
+    
+    <script src="script.js"></script>
+</body>
+</html>

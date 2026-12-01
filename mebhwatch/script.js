@@ -8,7 +8,7 @@ const schedule = [
     { img: "img/mebh+wakingup.png", text: "mebh is starting to stir...", phase: "Sunrise", night: false, sky: "linear-gradient(to bottom, #5b78a8, #f7a87c)" },
     { img: "img/mebh+awake-1.png", text: "mebh is ready for a new day!", phase: "Early Morning", night: false, sky: "linear-gradient(to bottom, #74b0e0, #fde2a3)" },
     { img: "img/mebh+awake-1.png", text: "mebh is waiting for breakfast!", phase: "Morning", night: false, sky: "linear-gradient(to bottom, #6ec3f4, #d9f1ff)" },
-    { img: "img/mebh+shoe.png", text: "mebh is taking a nap on a shoe", phase: "Morning", night: false, sky: "linear-gradient(to bottom, #5bb7f0, #ccebff)" },
+    { img: "img/mebh+shoe-1.png", text: "mebh is taking a nap on a shoe", phase: "Morning", night: false, sky: "linear-gradient(to bottom, #5bb7f0, #ccebff)" },
     { img: "img/mebh+box.png", text: "mebh is playing in a box she found!", phase: "Late Morning", night: false, sky: "linear-gradient(to bottom, #3b9ae3, #b3ddff)" },
     { img: "img/mebh+sunbath-1.png", text: "mebh is basking in the sun", phase: "Noon", night: false, sky: "linear-gradient(to bottom, #2f8ee0, #a6d6ff)" },
     { img: "img/mebh+sunbath-2.png", text: "mebh is looking at birds", phase: "Early Afternoon", night: false, sky: "linear-gradient(to bottom, #3795e3, #b5dcff)" },
@@ -53,7 +53,7 @@ const schedule = [
   nextDiamondColor();
   setInterval(nextDiamondColor, COLOR_EVERY_MS);
   
-  /* ---------- one line of text circling the cat ---------- */
+  /* ---------- one line of text circling mebh ---------- */
   const stageEl = document.getElementById("stage");
   const ringPath = document.getElementById("ring-path");
   const ringSvg = document.getElementById("ring");

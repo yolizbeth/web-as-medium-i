@@ -12,17 +12,27 @@
 <body>
     <div id="diamonds" aria-hidden="true"></div>
 
-    <main class="stage" id="stage">
+    <img id="cat-photo" src="" alt="Cat activity" />
+
+    <!-- anything with class "floater" drifts around the screen and bounces off the cat -->
+    <div id="activity" class="floater">Loading cat schedule...</div>
+    
+    <div id="corner">
+      <div id="clock">12:00 am</div>
+      <div id="date">monday, january 1</div>
+    </div>
+
+    <!-- <main class="stage" id="stage">
       <div id="sky-label">Midnight</div>
       <div id="clock">00:00:00</div>
       <img id="cat-photo" src="" alt="Cat activity" />
-      <!-- floating words get injected here -->
+
       <p id="activity" class="sr-only">Loading cat schedule...</p>
       <svg id="ring" aria-hidden="true">
         <defs><path id="ring-path"></path></defs>
         <text id="ring-text"><textPath href="#ring-path" id="ring-textpath"></textPath></text>
       </svg>
-    </main>
+    </main> -->
 
     <!-- TEMP: test slider (delete when done) -->
     <div id="testPanel">

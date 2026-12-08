@@ -52,70 +52,69 @@ const schedule = [
   }
   nextDiamondColor();
   setInterval(nextDiamondColor, COLOR_EVERY_MS);
-  
-  /* ---------- one line of text circling mebh ---------- */
-  const stageEl = document.getElementById("stage");
-  const ringPath = document.getElementById("ring-path");
-  const ringSvg = document.getElementById("ring");
-  const ringText = document.getElementById("ring-text");
-  const ringTextPath = document.getElementById("ring-textpath");
-  let currentText = "";
-  
-  function layoutRing() {
-    const w = stageEl.clientWidth;
-    const h = stageEl.clientHeight;
-    const r = Math.min(w, h) * 0.46;
-    const cx = w / 2, cy = h / 2;
-    ringSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    // full circle, starting at the top
-    ringPath.setAttribute("d",
-      `M ${cx} ${cy - r} a ${r} ${r} 0 1 1 0 ${2 * r} a ${r} ${r} 0 1 1 0 ${-2 * r}`);
-  
-    // repeat the sentence so one continuous line fills the whole loop
-    const circumference = 2 * Math.PI * r;
-    const fontSize = parseFloat(getComputedStyle(ringText).fontSize) || 28;
-    const unit = currentText + "   ✦   ";
-    const reps = Math.max(1, Math.round(circumference / (unit.length * fontSize * 0.5)));
-    ringTextPath.textContent = unit.repeat(reps);
-    ringText.setAttribute("textLength", circumference);
-    ringText.setAttribute("lengthAdjust", "spacing");
-  }
-  
-  function setWords(text) {
-    currentText = text.trim();
-    layoutRing();
-  }
-  
-//   /* ---------- main loop ---------- */
-//   let currentHour = -1;
-  
-//   function updatePage() {
-//     const now = new Date();
-//     const hour = now.getHours();
-  
-//     document.getElementById("clock").textContent = now.toLocaleTimeString();
-  
-//     if (hour !== currentHour) {
-//       currentHour = hour;
-//       const entry = schedule[hour];
-//       const imgEl = document.getElementById("cat-photo");
-  
-//       imgEl.src = entry.img;
-//       imgEl.alt = entry.text;
-//       document.getElementById("activity").textContent = entry.text;
-//       document.getElementById("sky-label").textContent = entry.phase;
-//       setWords(entry.text);
-  
-//       document.body.style.background = entry.sky;
-//       document.body.classList.toggle("night", entry.night);
-//     }
-//   }
-  
-//   window.addEventListener("resize", () => { buildDiamonds(); layoutRing(); });
-//   buildDiamonds();
-//   updatePage();
-//   setInterval(updatePage, 1000);
 
+  /* ---------- floating elements ---------- */
+// Each .floater drifts in a straight line and bounces off the screen edges
+// and off a padded box around the cat, so it never touches the cat.
+const catEl = document.getElementById("cat-photo");
+const SPEED = 40;        // pixels per second
+const CAT_GAP = 16;      // breathing room around the cat, in px
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const floaters = [...document.querySelectorAll(".floater")].map((el, i) => {
+  const angle = Math.random() * Math.PI * 2;
+  const speed = reduceMotion ? 0 : SPEED * (0.8 + Math.random() * 0.4);
+  return { el, i, x: 0, y: 0, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, placed: false };
+});
+
+function tick(now, last) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const cat = catEl.getBoundingClientRect();
+  const box = { l: cat.left - CAT_GAP, r: cat.right + CAT_GAP, t: cat.top - CAT_GAP, b: cat.bottom + CAT_GAP };
+
+  for (const f of floaters) {
+    const w = f.el.offsetWidth;
+    const h = f.el.offsetHeight;
+
+    if (!f.placed) {                       // start each one in a different corner
+      f.x = f.i % 2 === 0 ? 20 : W - w - 20;
+      f.y = f.i < 2 ? 20 : H - h - 20;
+      f.placed = true;
+    }
+
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+
+    // screen edges
+    if (f.x < 0) { f.x = 0; f.vx = Math.abs(f.vx); }
+    if (f.x + w > W) { f.x = Math.max(0, W - w); f.vx = -Math.abs(f.vx); }
+    if (f.y < 0) { f.y = 0; f.vy = Math.abs(f.vy); }
+    if (f.y + h > H) { f.y = Math.max(0, H - h); f.vy = -Math.abs(f.vy); }
+
+    // cat: push out along the side with the smallest overlap
+    const ox = Math.min(f.x + w, box.r) - Math.max(f.x, box.l);
+    const oy = Math.min(f.y + h, box.b) - Math.max(f.y, box.t);
+    if (ox > 0 && oy > 0) {
+      if (ox < oy) {
+        const left = f.x + w / 2 < (box.l + box.r) / 2;
+        f.x = left ? box.l - w : box.r;
+        f.vx = left ? -Math.abs(f.vx) : Math.abs(f.vx);
+      } else {
+        const above = f.y + h / 2 < (box.t + box.b) / 2;
+        f.y = above ? box.t - h : box.b;
+        f.vy = above ? -Math.abs(f.vy) : Math.abs(f.vy);
+      }
+    }
+
+    f.el.style.transform = `translate(${f.x}px, ${f.y}px)`;
+  }
+  requestAnimationFrame(t => tick(t, now));
+}
+requestAnimationFrame(t => tick(t, t));
+
+/* ---------- main loop ---------- */
 let currentHour = -1;
 let testMinutes = null;   // TEMP: null = use the real clock
 
@@ -123,11 +122,22 @@ function getEffectiveHour() {
   return testMinutes === null ? new Date().getHours() : Math.floor(testMinutes / 60);
 }
 
+function formatClock(totalMinutes) {
+  const h24 = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  const period = h24 >= 12 ? "pm" : "am";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${period}`;
+}
+
 function updatePage() {
-  const now = new Date();
   const hour = getEffectiveHour();
 
-  document.getElementById("clock").textContent = now.toLocaleTimeString();
+  const now = new Date();
+  const mins = testMinutes === null ? now.getHours() * 60 + now.getMinutes() : testMinutes;
+  document.getElementById("clock").textContent = formatClock(mins);
+  document.getElementById("date").textContent = now.toLocaleDateString("en-US",
+    { weekday: "long", month: "long", day: "numeric" });   // shown lowercase via CSS
 
   if (hour !== currentHour) {
     currentHour = hour;
@@ -137,15 +147,13 @@ function updatePage() {
     imgEl.src = entry.img;
     imgEl.alt = entry.text;
     document.getElementById("activity").textContent = entry.text;
-    document.getElementById("sky-label").textContent = entry.phase;
-    setWords(entry.text);
 
     document.body.style.background = entry.sky;
     document.body.classList.toggle("night", entry.night);
   }
 }
 
-/* ---------- TEMP: test slider (delete when done!!!) ---------- */
+/* ---------- TEMP: test slider (delete when done) ---------- */
 const slider = document.getElementById('timeSlider');
 const display = document.getElementById('timeDisplay');
 
@@ -160,9 +168,8 @@ function formatMinutesToTime(totalMinutes) {
 function updateTime() {
   testMinutes = Number(slider.value);
   display.textContent = formatMinutesToTime(testMinutes);
-  updatePage();   // apply the scene for the slider's hour right away
+  updatePage();
 }
-
 slider.addEventListener('input', updateTime);
 
 document.getElementById('liveBtn').addEventListener('click', () => {
@@ -173,7 +180,6 @@ document.getElementById('liveBtn').addEventListener('click', () => {
   updatePage();
 });
 
-// start on the real time, shown on the slider
 (() => {
   const now = new Date();
   slider.value = now.getHours() * 60 + now.getMinutes();
@@ -181,7 +187,142 @@ document.getElementById('liveBtn').addEventListener('click', () => {
 })();
 /* ---------- end TEMP ---------- */
 
-window.addEventListener("resize", () => { buildDiamonds(); layoutRing(); });
+window.addEventListener("resize", buildDiamonds);
 buildDiamonds();
 updatePage();
 setInterval(updatePage, 1000);
+  
+//   /* ---------- one line of text circling mebh ---------- */
+//   const stageEl = document.getElementById("stage");
+//   const ringPath = document.getElementById("ring-path");
+//   const ringSvg = document.getElementById("ring");
+//   const ringText = document.getElementById("ring-text");
+//   const ringTextPath = document.getElementById("ring-textpath");
+//   let currentText = "";
+  
+//   function layoutRing() {
+//     const w = stageEl.clientWidth;
+//     const h = stageEl.clientHeight;
+//     const r = Math.min(w, h) * 0.46;
+//     const cx = w / 2, cy = h / 2;
+//     ringSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+//     // full circle, starting at the top
+//     ringPath.setAttribute("d",
+//       `M ${cx} ${cy - r} a ${r} ${r} 0 1 1 0 ${2 * r} a ${r} ${r} 0 1 1 0 ${-2 * r}`);
+  
+//     // repeat the sentence so one continuous line fills the whole loop
+//     const circumference = 2 * Math.PI * r;
+//     const fontSize = parseFloat(getComputedStyle(ringText).fontSize) || 28;
+//     const unit = currentText + "   ✦   ";
+//     const reps = Math.max(1, Math.round(circumference / (unit.length * fontSize * 0.5)));
+//     ringTextPath.textContent = unit.repeat(reps);
+//     ringText.setAttribute("textLength", circumference);
+//     ringText.setAttribute("lengthAdjust", "spacing");
+//   }
+  
+//   function setWords(text) {
+//     currentText = text.trim();
+//     layoutRing();
+//   }
+  
+// //   /* ---------- main loop ---------- */
+// //   let currentHour = -1;
+  
+// //   function updatePage() {
+// //     const now = new Date();
+// //     const hour = now.getHours();
+  
+// //     document.getElementById("clock").textContent = now.toLocaleTimeString();
+  
+// //     if (hour !== currentHour) {
+// //       currentHour = hour;
+// //       const entry = schedule[hour];
+// //       const imgEl = document.getElementById("cat-photo");
+  
+// //       imgEl.src = entry.img;
+// //       imgEl.alt = entry.text;
+// //       document.getElementById("activity").textContent = entry.text;
+// //       document.getElementById("sky-label").textContent = entry.phase;
+// //       setWords(entry.text);
+  
+// //       document.body.style.background = entry.sky;
+// //       document.body.classList.toggle("night", entry.night);
+// //     }
+// //   }
+  
+// //   window.addEventListener("resize", () => { buildDiamonds(); layoutRing(); });
+// //   buildDiamonds();
+// //   updatePage();
+// //   setInterval(updatePage, 1000);
+
+// let currentHour = -1;
+// let testMinutes = null;   // TEMP: null = use the real clock
+
+// function getEffectiveHour() {
+//   return testMinutes === null ? new Date().getHours() : Math.floor(testMinutes / 60);
+// }
+
+// function updatePage() {
+//   const now = new Date();
+//   const hour = getEffectiveHour();
+
+//   document.getElementById("clock").textContent = now.toLocaleTimeString();
+
+//   if (hour !== currentHour) {
+//     currentHour = hour;
+//     const entry = schedule[hour];
+//     const imgEl = document.getElementById("cat-photo");
+
+//     imgEl.src = entry.img;
+//     imgEl.alt = entry.text;
+//     document.getElementById("activity").textContent = entry.text;
+//     document.getElementById("sky-label").textContent = entry.phase;
+//     setWords(entry.text);
+    
+//     console.log(`Hour changed to ${hour}: ${entry.text}`);
+
+//     document.body.style.background = entry.sky;
+//     document.body.classList.toggle("night", entry.night);
+//   }
+// }
+
+// /* ---------- TEMP: test slider (delete when done!!!) ---------- */
+// const slider = document.getElementById('timeSlider');
+// const display = document.getElementById('timeDisplay');
+
+// function formatMinutesToTime(totalMinutes) {
+//   const hours24 = Math.floor(totalMinutes / 60);
+//   const minutes = totalMinutes % 60;
+//   const period = hours24 >= 12 ? 'PM' : 'AM';
+//   const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+//   return `${String(hours12).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${period}`;
+// }
+
+// function updateTime() {
+//   testMinutes = Number(slider.value);
+//   display.textContent = formatMinutesToTime(testMinutes);
+//   updatePage();   // apply the scene for the slider's hour right away
+// }
+
+// slider.addEventListener('input', updateTime);
+
+// document.getElementById('liveBtn').addEventListener('click', () => {
+//   testMinutes = null;
+//   const now = new Date();
+//   slider.value = now.getHours() * 60 + now.getMinutes();
+//   display.textContent = formatMinutesToTime(Number(slider.value));
+//   updatePage();
+// });
+
+// // start on the real time, shown on the slider
+// (() => {
+//   const now = new Date();
+//   slider.value = now.getHours() * 60 + now.getMinutes();
+//   display.textContent = formatMinutesToTime(Number(slider.value));
+// })();
+// /* ---------- end TEMP ---------- */
+
+// window.addEventListener("resize", () => { buildDiamonds(); layoutRing(); });
+// buildDiamonds();
+// updatePage();
+// setInterval(updatePage, 1000);

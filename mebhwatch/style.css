@@ -37,7 +37,7 @@ body.night { color: #f0f4ff; }
 body.night #diamonds i { opacity: 0.4; }
 
 /* ---------- cat (transparent png, centered) ---------- */
-#cat-photo {
+/* #cat-photo {
   position: fixed;
   top: 50%;
   left: 50%;
@@ -48,7 +48,46 @@ body.night #diamonds i { opacity: 0.4; }
   max-height: 70vh;
   object-fit: contain;
   filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.35));
+} */
+
+/* ---------- cat (transparent png, centered, clickable) ---------- */
+#cat {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  cursor: url("./img/catpixelpaw_32-green.png") 16 16, auto;
+  isolation: isolate;                 /* tint only blends with the cat itself */
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.35));
+  -webkit-tap-highlight-color: transparent;
 }
+#cat:focus-visible { outline: 2px dashed currentColor; outline-offset: 8px; }
+#cat-photo {
+  display: block;
+  width: min(52vw, 500px);
+  height: auto;
+  max-height: 68vh;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+#cat-tint {
+  position: absolute;
+  inset: 0;
+  background-color: var(--tint, #ff6b9d);
+  mix-blend-mode: color;              /* keeps the cat's shading, swaps the hue */
+  opacity: 0;
+  transition: background-color 0.4s ease, opacity 0.4s ease;
+  /* the mask makes the overlay exactly the shape of the png; script.js sets --cat-mask */
+  -webkit-mask-image: var(--cat-mask);
+          mask-image: var(--cat-mask);
+  -webkit-mask-size: contain;         mask-size: contain;
+  -webkit-mask-position: center;      mask-position: center;
+  -webkit-mask-repeat: no-repeat;     mask-repeat: no-repeat;
+  pointer-events: none;
+}
+#cat-tint.on { opacity: 1; }
 
 /* ---------- floating text ---------- */
 .floater {
@@ -66,8 +105,8 @@ body.night #diamonds i { opacity: 0.4; }
 body.night .floater {
   text-shadow: 0 0 6px rgba(11, 16, 38, 0.95), 0 0 14px rgba(11, 16, 38, 0.7);
 }
-#activity { 
-  font-size: clamp(1.4rem, 4.5vw, 2.2rem); 
+.activity { 
+  font-size: calc(clamp(1.4rem, 4.5vw, 2.2rem) * var(--scale, 1)); 
 }
 #corner {
   position: fixed;

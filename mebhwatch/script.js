@@ -25,9 +25,9 @@ const schedule = [
   ];
 
   /* ---------- diamond grid ---------- */
-  const DIAMOND_SIZE = 44;            // smaller cells; the diamond is drawn smaller still in CSS
+  const DIAMOND_SIZE = 44;
   const PALETTE = ["#ff6b9d", "#ffd166", "#06d6a0", "#4cc9f0", "#b388ff", "#ff9f1c"];
-  const COLOR_EVERY_MS = 6000;        // how often the whole grid moves to the next color
+  const COLOR_EVERY_MS = 6000;
   const diamondsEl = document.getElementById("diamonds");
   let colorIndex = 0;
   
@@ -44,7 +44,6 @@ const schedule = [
     colorIndex++;
   }
   
-  // register --dc as a real color so the browser can fade between values
   if (window.CSS && CSS.registerProperty) {
     try {
       CSS.registerProperty({ name: "--dc", syntax: "<color>", inherits: true, initialValue: PALETTE[0] });
@@ -52,145 +51,208 @@ const schedule = [
   }
   nextDiamondColor();
   setInterval(nextDiamondColor, COLOR_EVERY_MS);
-
-  /* ---------- floating elements ---------- */
-// Each .floater drifts in a straight line and bounces off the screen edges
-// and off a padded box around the cat, so it never touches the cat.
-const catEl = document.getElementById("cat-photo");
-const SPEED = 40;        // pixels per second
-const CAT_GAP = 16;      // breathing room around the cat, in px
-const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-const floaters = [...document.querySelectorAll(".floater")].map((el, i) => {
-  const angle = Math.random() * Math.PI * 2;
-  const speed = reduceMotion ? 0 : SPEED * (0.8 + Math.random() * 0.4);
-  return { el, i, x: 0, y: 0, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, placed: false };
-});
-
-function tick(now, last) {
-  const dt = Math.min((now - last) / 1000, 0.05);
-  const W = window.innerWidth;
-  const H = window.innerHeight;
-  const cat = catEl.getBoundingClientRect();
-  const box = { l: cat.left - CAT_GAP, r: cat.right + CAT_GAP, t: cat.top - CAT_GAP, b: cat.bottom + CAT_GAP };
-
-  for (const f of floaters) {
-    const w = f.el.offsetWidth;
-    const h = f.el.offsetHeight;
-
-    if (!f.placed) {                       // start each one in a different corner
-      f.x = f.i % 2 === 0 ? 20 : W - w - 20;
-      f.y = f.i < 2 ? 20 : H - h - 20;
-      f.placed = true;
-    }
-
-    f.x += f.vx * dt;
-    f.y += f.vy * dt;
-
-    // screen edges
-    if (f.x < 0) { f.x = 0; f.vx = Math.abs(f.vx); }
-    if (f.x + w > W) { f.x = Math.max(0, W - w); f.vx = -Math.abs(f.vx); }
-    if (f.y < 0) { f.y = 0; f.vy = Math.abs(f.vy); }
-    if (f.y + h > H) { f.y = Math.max(0, H - h); f.vy = -Math.abs(f.vy); }
-
-    // cat: push out along the side with the smallest overlap
+  
+  /* floating elements */
+  // Each .floater drifts in a straight line and bounces off the screen edges, cat img, and time/date
+  const catEl = document.getElementById("cat");
+  const cornerEl = document.getElementById("corner");
+  const SPEED = 20;        // pixels per second
+  const CAT_GAP = 16;      // breathing room around mebh, in px 
+  const CORNER_GAP = 14;   // breathing room around the time/date, in px
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  
+  const ACTIVITY_COPIES = 3;   // how many copies of the activity text float around at once
+  const COPY_SCALES = [0.75, 0.55];   // size of each extra copy compared to the original
+  const activityEl = document.getElementById("activity");
+  for (let n = 1; n < ACTIVITY_COPIES; n++) {
+    const copy = activityEl.cloneNode(true);
+    copy.style.setProperty("--scale", COPY_SCALES[n - 1] ?? 0.45);
+    copy.removeAttribute("id");
+    copy.setAttribute("aria-hidden", "true");   // screen readers only need to hear it once
+    activityEl.after(copy);
+  }
+  
+  const floaters = [...document.querySelectorAll(".floater")].map((el, i) => {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = reduceMotion ? 0 : SPEED * (0.8 + Math.random() * 0.4);
+    return { el, i, x: 0, y: 0, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, placed: false };
+  });
+  
+  function padded(el, gap) {
+    const r = el.getBoundingClientRect();
+    return { l: r.left - gap, r: r.right + gap, t: r.top - gap, b: r.bottom + gap };
+  }
+  
+  // If floater f overlaps `box`, move it out the nearest side that stays on screen and bounce it.
+  function pushOut(f, w, h, box, W, H) {
     const ox = Math.min(f.x + w, box.r) - Math.max(f.x, box.l);
     const oy = Math.min(f.y + h, box.b) - Math.max(f.y, box.t);
-    if (ox > 0 && oy > 0) {
-      if (ox < oy) {
-        const left = f.x + w / 2 < (box.l + box.r) / 2;
-        f.x = left ? box.l - w : box.r;
-        f.vx = left ? -Math.abs(f.vx) : Math.abs(f.vx);
-      } else {
-        const above = f.y + h / 2 < (box.t + box.b) / 2;
-        f.y = above ? box.t - h : box.b;
-        f.vy = above ? -Math.abs(f.vy) : Math.abs(f.vy);
+    if (ox <= 0 || oy <= 0) return;
+  
+    const options = [
+      { d: f.x + w - box.l, x: box.l - w, y: f.y, bx: -1, by: 0 },   // out the left side
+      { d: box.r - f.x,     x: box.r,     y: f.y, bx: 1,  by: 0 },   // out the right side
+      { d: f.y + h - box.t, x: f.x, y: box.t - h, bx: 0, by: -1 },   // out the top
+      { d: box.b - f.y,     x: f.x, y: box.b,     bx: 0, by: 1 }     // out the bottom
+    ];
+    const onScreen = o => o.x >= 0 && o.x + w <= W && o.y >= 0 && o.y + h <= H;
+    const pool = options.filter(onScreen);
+    const best = (pool.length ? pool : options).reduce((m, o) => (o.d < m.d ? o : m));
+  
+    f.x = best.x;
+    f.y = best.y;
+    if (best.bx) f.vx = best.bx * Math.abs(f.vx);
+    if (best.by) f.vy = best.by * Math.abs(f.vy);
+  }
+  
+  function tick(now, last) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const obstacles = [padded(catEl, CAT_GAP), padded(cornerEl, CORNER_GAP)];
+  
+    for (const f of floaters) {
+      const w = f.el.offsetWidth;
+      const h = f.el.offsetHeight;
+  
+      if (!f.placed) {
+        const starts = [                     // bottom-left, bottom-right, top-left
+          { x: 20,         y: H - h - 20 },
+          { x: W - w - 20, y: H - h - 20 },
+          { x: 20,         y: 20 }
+        ];
+        const p = starts[f.i % starts.length];
+        f.x = Math.max(0, p.x);
+        f.y = Math.max(0, p.y);
+        f.placed = true;
       }
+  
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+  
+      // screen edges
+      if (f.x < 0) { f.x = 0; f.vx = Math.abs(f.vx); }
+      if (f.x + w > W) { f.x = Math.max(0, W - w); f.vx = -Math.abs(f.vx); }
+      if (f.y < 0) { f.y = 0; f.vy = Math.abs(f.vy); }
+      if (f.y + h > H) { f.y = Math.max(0, H - h); f.vy = -Math.abs(f.vy); }
+  
+      f.w = w; f.h = h;
+  
+      // cat and time/date
+      for (const box of obstacles) pushOut(f, w, h, box, W, H);
+  
+      // earlier copies count as obstacles, so the text doesn't pile up
+      for (const other of floaters) {
+        if (other.i >= f.i || !other.w) continue;
+        const box = { l: other.x - 10, r: other.x + other.w + 10, t: other.y - 6, b: other.y + other.h + 6 };
+        pushOut(f, w, h, box, W, H);
+      }
+  
+      f.el.style.transform = `translate(${f.x}px, ${f.y}px)`;
     }
-
-    f.el.style.transform = `translate(${f.x}px, ${f.y}px)`;
+    requestAnimationFrame(t => tick(t, now));
   }
-  requestAnimationFrame(t => tick(t, now));
-}
-requestAnimationFrame(t => tick(t, t));
-
-/* ---------- main loop ---------- */
-let currentHour = -1;
-let testMinutes = null;   // TEMP: null = use the real clock
-
-function getEffectiveHour() {
-  return testMinutes === null ? new Date().getHours() : Math.floor(testMinutes / 60);
-}
-
-function formatClock(totalMinutes) {
-  const h24 = Math.floor(totalMinutes / 60);
-  const m = totalMinutes % 60;
-  const period = h24 >= 12 ? "pm" : "am";
-  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${h12}:${String(m).padStart(2, "0")} ${period}`;
-}
-
-function updatePage() {
-  const hour = getEffectiveHour();
-
-  const now = new Date();
-  const mins = testMinutes === null ? now.getHours() * 60 + now.getMinutes() : testMinutes;
-  document.getElementById("clock").textContent = formatClock(mins);
-  document.getElementById("date").textContent = now.toLocaleDateString("en-US",
-    { weekday: "long", month: "long", day: "numeric" });   // shown lowercase via CSS
-
-  if (hour !== currentHour) {
-    currentHour = hour;
-    const entry = schedule[hour];
-    const imgEl = document.getElementById("cat-photo");
-
-    imgEl.src = entry.img;
-    imgEl.alt = entry.text;
-    document.getElementById("activity").textContent = entry.text;
-
-    document.body.style.background = entry.sky;
-    document.body.classList.toggle("night", entry.night);
+  requestAnimationFrame(t => tick(t, t));
+  
+  /* mebh recolor test */
+  const tintEl = document.getElementById("cat-tint");
+  const CAT_OPTIONS = [null, ...PALETTE];   // null = the cat's original colors
+  let tintColor = null;                     // starts on the original colors
+  
+  function recolorCat() {
+    let next;
+    do { next = CAT_OPTIONS[Math.floor(Math.random() * CAT_OPTIONS.length)]; } while (next === tintColor);
+    tintColor = next;
+    if (next === null) {
+      tintEl.classList.remove("on");        // fade the overlay out to show the original
+    } else {
+      tintEl.style.setProperty("--tint", next);
+      tintEl.classList.add("on");
+    }
   }
-}
-
-/* ---------- TEMP: test slider (delete when done) ---------- */
-const slider = document.getElementById('timeSlider');
-const display = document.getElementById('timeDisplay');
-
-function formatMinutesToTime(totalMinutes) {
-  const hours24 = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  const period = hours24 >= 12 ? 'PM' : 'AM';
-  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
-  return `${String(hours12).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${period}`;
-}
-
-function updateTime() {
-  testMinutes = Number(slider.value);
-  display.textContent = formatMinutesToTime(testMinutes);
+  catEl.addEventListener("click", recolorCat);
+  catEl.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); recolorCat(); }
+  });
+  
+  /* main time lopp */
+  let currentHour = -1;
+  let testMinutes = null;   // TEMP: null = use the real clock
+  
+  function getEffectiveHour() {
+    return testMinutes === null ? new Date().getHours() : Math.floor(testMinutes / 60);
+  }
+  
+  function formatClock(totalMinutes) {
+    const h24 = Math.floor(totalMinutes / 60);
+    const m = totalMinutes % 60;
+    const period = h24 >= 12 ? "pm" : "am";
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    return `${h12}:${String(m).padStart(2, "0")} ${period}`;
+  }
+  
+  function updatePage() {
+    const hour = getEffectiveHour();
+  
+    const now = new Date();
+    const mins = testMinutes === null ? now.getHours() * 60 + now.getMinutes() : testMinutes;
+    document.getElementById("clock").textContent = formatClock(mins);
+    document.getElementById("date").textContent = now.toLocaleDateString("en-US",
+      { weekday: "long", month: "long", day: "numeric" });   // shown lowercase via CSS
+  
+    if (hour !== currentHour) {
+      currentHour = hour;
+      const entry = schedule[hour];
+      const imgEl = document.getElementById("cat-photo");
+  
+      imgEl.src = entry.img;
+      document.getElementById("cat-tint").style.setProperty("--cat-mask", `url("${imgEl.src}")`);
+      imgEl.alt = entry.text;
+      document.querySelectorAll(".activity").forEach(el => { el.textContent = entry.text; });
+  
+      document.body.style.background = entry.sky;
+      document.body.classList.toggle("night", entry.night);
+    }
+  }
+  
+  /* TEST SLIDER !! REMOVE WHEN DONE */
+  const slider = document.getElementById('timeSlider');
+  const display = document.getElementById('timeDisplay');
+  
+  function formatMinutesToTime(totalMinutes) {
+    const hours24 = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    const period = hours24 >= 12 ? 'PM' : 'AM';
+    const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+    return `${String(hours12).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${period}`;
+  }
+  
+  function updateTime() {
+    testMinutes = Number(slider.value);
+    display.textContent = formatMinutesToTime(testMinutes);
+    updatePage();
+  }
+  slider.addEventListener('input', updateTime);
+  
+  document.getElementById('liveBtn').addEventListener('click', () => {
+    testMinutes = null;
+    const now = new Date();
+    slider.value = now.getHours() * 60 + now.getMinutes();
+    display.textContent = formatMinutesToTime(Number(slider.value));
+    updatePage();
+  });
+  
+  (() => {
+    const now = new Date();
+    slider.value = now.getHours() * 60 + now.getMinutes();
+    display.textContent = formatMinutesToTime(Number(slider.value));
+  })();
+  /* ---------- end TEMP ---------- */
+  
+  window.addEventListener("resize", buildDiamonds);
+  buildDiamonds();
   updatePage();
-}
-slider.addEventListener('input', updateTime);
-
-document.getElementById('liveBtn').addEventListener('click', () => {
-  testMinutes = null;
-  const now = new Date();
-  slider.value = now.getHours() * 60 + now.getMinutes();
-  display.textContent = formatMinutesToTime(Number(slider.value));
-  updatePage();
-});
-
-(() => {
-  const now = new Date();
-  slider.value = now.getHours() * 60 + now.getMinutes();
-  display.textContent = formatMinutesToTime(Number(slider.value));
-})();
-/* ---------- end TEMP ---------- */
-
-window.addEventListener("resize", buildDiamonds);
-buildDiamonds();
-updatePage();
-setInterval(updatePage, 1000);
+  setInterval(updatePage, 1000);
   
 //   /* ---------- one line of text circling mebh ---------- */
 //   const stageEl = document.getElementById("stage");

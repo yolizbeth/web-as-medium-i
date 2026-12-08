@@ -12,10 +12,13 @@
 <body>
     <div id="diamonds" aria-hidden="true"></div>
 
-    <img id="cat-photo" src="" alt="Cat activity" />
+    <div id="cat" role="button" tabindex="0" aria-label="click to pet mebh!">
+      <img id="cat-photo" src="" alt="Cat activity" />
+      <div id="cat-tint"></div>   <!-- colored overlay, masked to the cat's shape -->
+    </div>
 
     <!-- anything with class "floater" drifts around the screen and bounces off the cat -->
-    <div id="activity" class="floater">Loading cat schedule...</div>
+    <div id="activity" class="floater activity">Loading cat schedule...</div>
     
     <div id="corner">
       <div id="clock">12:00 am</div>
@@ -41,6 +44,7 @@
     <button id="liveBtn" type="button">live</button>
     </div>
     
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.0.0/p5.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
